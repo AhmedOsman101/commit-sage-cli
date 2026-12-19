@@ -118,9 +118,9 @@ fi
 path="${path:-$HOME/.local/bin/commit-sage}"
 
 if [[ -z "${target}" ]]; then
-  bun build --compile "src/main.ts" --outfile "${path}"
+  bun compile --aot-allow-code-from-disk --trim --production "src/main.ts" --outfile "${path}"
 else
-  bun build --compile ${target:+--target "bun-${target}"} "src/main.ts" --outfile "${path}"
+  bun compile --aot-allow-code-from-disk --trim --production ${target:+--target "bun-${target}"} "src/main.ts" --outfile "${path}"
 fi
 ```
 
