@@ -318,7 +318,8 @@ class ConfigCommand extends Command {
           "Print a single config value. Shallow: providers.<name>.models presets are managed via config edit."
         )
         .arguments("<key:string>")
-        .action(async (_opts: unknown, key: string) => {
+        .option("--source", "Report which layer the value came from")
+        .action(async (opts: Record<string, unknown>, key: string) => {
           // model special case
           if (key === "model") {
             const result = await ConfigService.get("model");
@@ -436,7 +437,8 @@ class ConfigCommand extends Command {
           "Persist a config value (writes to disk). Shallow: providers.<name>.models presets are managed via config edit."
         )
         .arguments("<key:string> <value:string>")
-        .action(async (_opts: unknown, key: string, rawValue: string) => {
+        .option("--project", "Write to the project config (.commitsage/config.json)")
+        .action(async (opts: Record<string, unknown>, key: string, rawValue: string) => {
           // model special case
           if (key === "model") {
             // validate provider/model shape
