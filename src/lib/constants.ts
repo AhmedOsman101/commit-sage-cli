@@ -77,7 +77,6 @@ const DEFAULT_CONFIG: Readonly<Config> = {
     autoCommit: false,
     autoPush: false,
     commitFormat: "conventional",
-    onlyStagedChanges: true,
     commitLanguage: "english",
     promptForRefs: false,
     customInstructions: "",
@@ -94,6 +93,12 @@ const DEFAULT_CONFIG: Readonly<Config> = {
       enabled: false,
       count: 5,
       scope: "all",
+    },
+    commitlint: {
+      enabled: false,
+      engine: "builtin",
+      maxRetries: 3,
+      rulesPath: "",
     },
   },
   git: {

@@ -93,7 +93,6 @@ const ConfigSchema = z.strictObject({
   commit: z.object({
     autoCommit: z.boolean().optional(),
     autoPush: z.boolean().optional(),
-    onlyStagedChanges: z.boolean(),
     commitFormat: z.enum(COMMIT_FORMATS),
     commitLanguage: z.string().min(1),
     // Deprecated no-op: kept so older config files still validate (ADR 004).
@@ -107,6 +106,14 @@ const ConfigSchema = z.strictObject({
         enabled: z.boolean(),
         count: z.uint32().min(1).max(20),
         scope: z.enum(RECENT_COMMITS_SCOPES),
+      })
+      .optional(),
+    commitlint: z
+      .object({
+        enabled: z.boolean().optional(),
+        engine: z.enum(["builtin", "project"]).optional(),
+        maxRetries: z.uint32().optional(),
+        rulesPath: z.string().optional(),
       })
       .optional(),
   }),

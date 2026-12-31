@@ -114,8 +114,21 @@ class GenerateCommand extends Command {
         "--refs",
         "Force a single interactive refs prompt for this run, even when commit.refs.source is branch or input."
       )
+      .option(
+        "--config <path:string>",
+        "Use this file as the entire config (no overlay, no trust gate). Missing path exits 2; invalid file exits 1."
+      )
       .action(async (opts: Record<string, unknown>) => {
         const runOptions = resolveOptions(opts);
+
+        const configPath = opts.config as string | undefined;
+        if (configPath) {
+          const { existsSync } = await import("node:fs");
+          if (!existsSync(configPath)) {
+            throw Log.error(`Config file not found: ${configPath}`).exit(2);
+          }
+          ConfigService.setOverridePath(configPath);
+        }
 
         // Validate flag values
         const validation = validateOptions(runOptions);

@@ -20,11 +20,17 @@ const BODY_STYLES = [
 ] as const;
 type BodyStyles = (typeof BODY_STYLES)[number];
 
+type CommitlintConfig = {
+  enabled: boolean;
+  engine: "builtin" | "project";
+  maxRetries: number;
+  rulesPath: string;
+};
+
 type CommitConfig = {
   autoCommit: boolean;
   autoPush: boolean;
   commitFormat: CommitFormat;
-  onlyStagedChanges: boolean;
   commitLanguage: CommitLanguage;
   /** @deprecated Superseded by `commit.refs.*` (ADR 004). Kept for compat; never read. */
   promptForRefs: boolean;
@@ -34,6 +40,7 @@ type CommitConfig = {
   refs: RefsConfig;
   maxLength: number;
   bodyStyle: BodyStyles;
+  commitlint: CommitlintConfig;
   recentCommits: RecentCommitsConfig;
 };
 
@@ -201,6 +208,7 @@ export type {
   ApiService,
   ApiType,
   BodyStyles,
+  CommitlintConfig,
   Config,
   ConfigKey,
   ConfigSection,

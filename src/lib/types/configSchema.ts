@@ -280,7 +280,7 @@ const REFS_CONFIG_SCHEMA = {
 const COMMIT_CONFIG_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["commitFormat", "onlyStagedChanges", "commitLanguage"],
+  required: ["commitFormat", "commitLanguage"],
   properties: {
     autoCommit: {
       type: "boolean",
@@ -292,9 +292,6 @@ const COMMIT_CONFIG_SCHEMA = {
       type: "string",
       enum: [...COMMIT_FORMATS],
       description: "Commit message style. Applicable in AI mode only.",
-    },
-    onlyStagedChanges: {
-      type: "boolean",
     },
     commitLanguage: {
       type: "string",
@@ -347,6 +344,16 @@ const COMMIT_CONFIG_SCHEMA = {
           enum: [...RECENT_COMMITS_SCOPES],
           description: "mine filters to the current user's commits",
         },
+      },
+    },
+    commitlint: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        enabled: { type: "boolean" },
+        engine: { type: "string", enum: ["builtin", "project"] },
+        maxRetries: { type: "integer", minimum: 0 },
+        rulesPath: { type: "string" },
       },
     },
   },

@@ -100,6 +100,10 @@ class CommitCommand extends Command {
         "--refs",
         "Force a single interactive refs prompt for this run, even when commit.refs.source is branch or input."
       )
+      .option(
+        "--config <path:string>",
+        "Use this file as the entire config (no overlay, no trust gate). Missing path exits 2; invalid file exits 1."
+      )
       // Commit-specific flags.
       .option(
         "--push [branch:string]",
@@ -115,6 +119,15 @@ class CommitCommand extends Command {
       )
       .action(async (opts: Record<string, unknown>) => {
         const runOptions = resolveOptions(opts);
+
+        const configPath = opts.config as string | undefined;
+        if (configPath) {
+          const { existsSync } = await import("node:fs");
+          if (!existsSync(configPath)) {
+            throw Log.error(`Config file not found: ${configPath}`).exit(2);
+          }
+          ConfigService.setOverridePath(configPath);
+        }
 
         // Validate flag values (same rules as `generate`)
         const validation = validateOptions(runOptions);
@@ -164,17 +177,9 @@ class CommitCommand extends Command {
         // Re-check after picker — the user may have selected nothing
         const stillNoStaged = !(await GitService.hasChanges("staged"));
         if (stillNoStaged) {
-          const onlyStagedResult = await ConfigService.get(
-            "commit",
-            "onlyStagedChanges"
-          );
-          if (onlyStagedResult.isError()) {
-            throw Log.error(onlyStagedResult.error.message).exit();
-          }
-          if (onlyStagedResult.ok) {
-            throw Log.info(
-              "No staged changes (commit.onlyStagedChanges=true; nothing to commit)."
-            ).exit(0);
+          const resolvedMode = await AiService.resolveDiffMode();
+          if (resolvedMode.isOk() && resolvedMode.ok === "staged") {
+            throw Log.info("No staged changes (nothing to commit).").exit(0);
           }
           // Fall through — generateMessage will use the diffMode fallback
         }

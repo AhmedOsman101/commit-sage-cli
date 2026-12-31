@@ -1088,7 +1088,6 @@
       "additionalProperties": false,
       "required": [
         "commitFormat",
-        "onlyStagedChanges",
         "commitLanguage"
       ],
       "properties": {
@@ -1114,9 +1113,6 @@
             "previous"
           ],
           "description": "Commit message style. Applicable in AI mode only."
-        },
-        "onlyStagedChanges": {
-          "type": "boolean"
         },
         "commitLanguage": {
           "type": "string",
@@ -1204,6 +1200,29 @@
                 "mine"
               ],
               "description": "mine filters to the current user's commits"
+            }
+          }
+        },
+        "commitlint": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "engine": {
+              "type": "string",
+              "enum": [
+                "builtin",
+                "project"
+              ]
+            },
+            "maxRetries": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rulesPath": {
+              "type": "string"
             }
           }
         }

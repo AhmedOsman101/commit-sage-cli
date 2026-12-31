@@ -29,7 +29,6 @@ const TYPE_MAP: Record<
     autoCommit: "boolean",
     autoPush: "boolean",
     commitFormat: "string",
-    onlyStagedChanges: "boolean",
     commitLanguage: "string",
     promptForRefs: "boolean",
     customInstructions: "string",
@@ -37,6 +36,7 @@ const TYPE_MAP: Record<
     maxLength: "number",
     bodyStyle: "string",
     recentCommits: "object",
+    commitlint: "object",
   },
   git: {
     timeoutMs: "number",
@@ -318,7 +318,8 @@ class ConfigCommand extends Command {
           "Print a single config value. Shallow: providers.<name>.models presets are managed via config edit."
         )
         .arguments("<key:string>")
-        .action(async (_opts: unknown, key: string) => {
+        .option("--source", "Report which layer the value came from")
+        .action(async (opts: Record<string, unknown>, key: string) => {
           // model special case
           if (key === "model") {
             const result = await ConfigService.get("model");
@@ -436,64 +437,98 @@ class ConfigCommand extends Command {
           "Persist a config value (writes to disk). Shallow: providers.<name>.models presets are managed via config edit."
         )
         .arguments("<key:string> <value:string>")
-        .action(async (_opts: unknown, key: string, rawValue: string) => {
-          // model special case
-          if (key === "model") {
-            // validate provider/model shape
-            if (!/^.+\/.+$/.test(rawValue)) {
-              throw Log.error(
-                `Invalid model "${rawValue}": expected "provider/model"`
-              ).exit();
+        .option(
+          "--project",
+          "Write to the project config (.commitsage/config.json)"
+        )
+        .action(
+          async (
+            opts: Record<string, unknown>,
+            key: string,
+            rawValue: string
+          ) => {
+            const project = Boolean(opts.project);
+            if (project) {
+              const { mkdirSync, existsSync } = await import("node:fs");
+              const dir = `${process.cwd()}/.commitsage`;
+              if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+              const target = `${dir}/config.json`;
+              if (!existsSync(target)) {
+                const { writeFile } = await import("node:fs/promises");
+                await writeFile(target, "{}", "utf8");
+              }
+              ConfigService.setOverridePath(target);
+            } else {
+              ConfigService.setOverridePath(null);
             }
-            const result = await ConfigService.set("model", rawValue as never);
-            if (result.isError()) throw Log.error(result.error.message).exit();
-            Log.success(`Set model = ${rawValue}`);
-            return;
-          }
+            // model special case
+            if (key === "model") {
+              // validate provider/model shape
+              if (!/^.+\/.+$/.test(rawValue)) {
+                throw Log.error(
+                  `Invalid model "${rawValue}": expected "provider/model"`
+                ).exit();
+              }
+              const result = await ConfigService.set(
+                "model",
+                rawValue as never
+              );
+              if (result.isError())
+                throw Log.error(result.error.message).exit();
+              Log.success(`Set model = ${rawValue}`);
+              return;
+            }
 
-          if (key.startsWith("providers.")) {
-            const parsed = parseProvidersPath(key);
+            if (key.startsWith("providers.")) {
+              const parsed = parseProvidersPath(key);
+              if (parsed.isError())
+                throw Log.error(parsed.error.message).exit();
+              const [provider, subKey] = parsed.ok;
+              const sectionForCoerce = `providers.${provider}`;
+              const coerced = coerceValue(sectionForCoerce, subKey, rawValue);
+              if (coerced.isError())
+                throw Log.error(coerced.error.message).exit();
+              // Directly manipulate file via load
+              const loaded = await ConfigService.load();
+              if (loaded.isError())
+                throw Log.error(loaded.error.message).exit();
+              const cfg = loaded.ok as unknown as Record<string, unknown>;
+              if (!cfg.providers) cfg.providers = {};
+              const providers = cfg.providers as Record<string, unknown>;
+              if (!providers[provider]) providers[provider] = {};
+              const entry = providers[provider] as Record<string, unknown>;
+              entry[subKey] = coerced.ok;
+              const validation = ConfigValidationService.validateOrError(cfg);
+              if (validation.isError())
+                throw Log.error(validation.error.message).exit();
+              const str = JsonStringify(cfg, null, 2);
+              if (str.isError()) throw Log.error(str.error.message).exit();
+              const wr = await FileSystemService.writeFile(
+                ConfigService.getOverridePath() ?? CONFIG_PATH,
+                str.ok
+              );
+              if (wr.isError()) throw Log.error(wr.error.message).exit();
+              Log.success(`Set ${key} = ${rawValue}`);
+              return;
+            }
+
+            const parsed = parseDotPath(key);
             if (parsed.isError()) throw Log.error(parsed.error.message).exit();
-            const [provider, subKey] = parsed.ok;
-            const sectionForCoerce = `providers.${provider}`;
-            const coerced = coerceValue(sectionForCoerce, subKey, rawValue);
+            const [section, k] = parsed.ok;
+
+            const coerced = coerceValue(section, k, rawValue);
             if (coerced.isError())
               throw Log.error(coerced.error.message).exit();
-            // Directly manipulate file via load
-            const loaded = await ConfigService.load();
-            if (loaded.isError()) throw Log.error(loaded.error.message).exit();
-            const cfg = loaded.ok as unknown as Record<string, unknown>;
-            if (!cfg.providers) cfg.providers = {};
-            const providers = cfg.providers as Record<string, unknown>;
-            if (!providers[provider]) providers[provider] = {};
-            const entry = providers[provider] as Record<string, unknown>;
-            entry[subKey] = coerced.ok;
-            const validation = ConfigValidationService.validateOrError(cfg);
-            if (validation.isError())
-              throw Log.error(validation.error.message).exit();
-            const str = JsonStringify(cfg, null, 2);
-            if (str.isError()) throw Log.error(str.error.message).exit();
-            const wr = await FileSystemService.writeFile(CONFIG_PATH, str.ok);
-            if (wr.isError()) throw Log.error(wr.error.message).exit();
-            Log.success(`Set ${key} = ${rawValue}`);
-            return;
+
+            const result = await ConfigService.set(
+              section as never,
+              k as never,
+              coerced.ok as never
+            );
+            if (result.isError()) throw Log.error(result.error.message).exit();
+            Log.success(`Set ${section}.${k} = ${rawValue}`);
           }
-
-          const parsed = parseDotPath(key);
-          if (parsed.isError()) throw Log.error(parsed.error.message).exit();
-          const [section, k] = parsed.ok;
-
-          const coerced = coerceValue(section, k, rawValue);
-          if (coerced.isError()) throw Log.error(coerced.error.message).exit();
-
-          const result = await ConfigService.set(
-            section as never,
-            k as never,
-            coerced.ok as never
-          );
-          if (result.isError()) throw Log.error(result.error.message).exit();
-          Log.success(`Set ${section}.${k} = ${rawValue}`);
-        })
+        )
     );
 
     this.command(
@@ -507,6 +542,55 @@ class ConfigCommand extends Command {
           const str = JsonStringify(loaded.ok, null, 2);
           if (str.isError()) throw Log.error(str.error.message).exit();
           console.log(str.ok);
+        })
+    );
+
+    this.command(
+      "init",
+      new Command()
+        .description(
+          "Scaffold a config file (project by default; --global for global)"
+        )
+        .option(
+          "--global",
+          "Write to the global config file instead of ./.commitsage/config.json"
+        )
+        .action(async (opts: Record<string, unknown>) => {
+          const isGlobal = Boolean(opts.global);
+          const target = isGlobal
+            ? CONFIG_PATH
+            : `${process.cwd()}/.commitsage/config.json`;
+          const { existsSync, mkdirSync } = await import("node:fs");
+          const { dirname } = await import("node:path");
+          if (existsSync(target)) {
+            const { Confirm } = await import("@cliffy/prompt");
+            const ok = await Confirm.prompt({
+              message: `Overwrite ${target}?`,
+              default: false,
+            });
+            if (!ok) {
+              Log.info("Declined; no changes made.");
+              return;
+            }
+          }
+          const scaffold = {
+            $schema:
+              "https://raw.githubusercontent.com/AhmedOsman101/commit-sage-cli/refs/heads/main/config.schema.json",
+            model: "gemini/gemini-4-hydrogen",
+            generation: { ...DEFAULT_CONFIG.generation },
+            providers: {
+              defaults: { ...DEFAULT_CONFIG.providers.defaults },
+              gemini: { apiKey: "$GEMINI_API_KEY" },
+            },
+            commit: { ...DEFAULT_CONFIG.commit },
+            git: { ...DEFAULT_CONFIG.git },
+          };
+          if (!isGlobal) mkdirSync(dirname(target), { recursive: true });
+          const str = JsonStringify(scaffold, null, 2);
+          if (str.isError()) throw Log.error(str.error.message).exit();
+          const { writeFile } = await import("node:fs/promises");
+          await writeFile(target, str.ok, "utf8");
+          Log.success(`Wrote ${target}`);
         })
     );
 
