@@ -289,6 +289,31 @@ class ConfigService {
       }
     }
 
+    // 7. onlyStagedChanges → diffStrategy (v4.0)
+    if (
+      "commit" in config &&
+      typeof config.commit === "object" &&
+      config.commit !== null
+    ) {
+      const commit = config.commit as Record<string, unknown>;
+      if ("onlyStagedChanges" in commit) {
+        const generation = (config.generation as Record<string, unknown>) ?? {};
+        if (
+          generation.diffStrategy === "auto" &&
+          commit.onlyStagedChanges === false
+        ) {
+          generation.diffStrategy = "unstaged";
+          config.generation = generation;
+          warnings.push(
+            "Migrated commit.onlyStagedChanges=false + auto → generation.diffStrategy=unstaged"
+          );
+          changed = true;
+        }
+        delete commit.onlyStagedChanges;
+        changed = true;
+      }
+    }
+
     // 6. Fill defaults for missing sections
     if (
       !("generation" in config) ||

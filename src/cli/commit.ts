@@ -164,16 +164,10 @@ class CommitCommand extends Command {
         // Re-check after picker — the user may have selected nothing
         const stillNoStaged = !(await GitService.hasChanges("staged"));
         if (stillNoStaged) {
-          const onlyStagedResult = await ConfigService.get(
-            "commit",
-            "onlyStagedChanges"
-          );
-          if (onlyStagedResult.isError()) {
-            throw Log.error(onlyStagedResult.error.message).exit();
-          }
-          if (onlyStagedResult.ok) {
+          const resolvedMode = await AiService.resolveDiffMode();
+          if (resolvedMode.isOk() && resolvedMode.ok === "staged") {
             throw Log.info(
-              "No staged changes (commit.onlyStagedChanges=true; nothing to commit)."
+              "No staged changes (nothing to commit)."
             ).exit(0);
           }
           // Fall through — generateMessage will use the diffMode fallback

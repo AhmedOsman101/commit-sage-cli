@@ -29,7 +29,6 @@ const TYPE_MAP: Record<
     autoCommit: "boolean",
     autoPush: "boolean",
     commitFormat: "string",
-    onlyStagedChanges: "boolean",
     commitLanguage: "string",
     promptForRefs: "boolean",
     customInstructions: "string",
@@ -37,6 +36,7 @@ const TYPE_MAP: Record<
     maxLength: "number",
     bodyStyle: "string",
     recentCommits: "object",
+    commitlint: "object",
   },
   git: {
     timeoutMs: "number",

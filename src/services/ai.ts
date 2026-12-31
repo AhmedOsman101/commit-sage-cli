@@ -36,17 +36,7 @@ const AiService = {
       case "unstaged":
         return Ok("unstaged");
       default: {
-        const onlyStagedResult = await ConfigService.get(
-          "commit",
-          "onlyStagedChanges"
-        );
-        if (onlyStagedResult.isError()) return Err(onlyStagedResult.error);
-
-        return Ok(
-          (onlyStagedResult.ok as unknown as boolean) || hasStagedChanges
-            ? "staged"
-            : "unstaged"
-        );
+        return Ok(hasStagedChanges ? "staged" : "unstaged");
       }
     }
   },
