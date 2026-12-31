@@ -439,6 +439,20 @@ class ConfigCommand extends Command {
         .arguments("<key:string> <value:string>")
         .option("--project", "Write to the project config (.commitsage/config.json)")
         .action(async (opts: Record<string, unknown>, key: string, rawValue: string) => {
+          const project = Boolean(opts.project);
+          if (project) {
+            const { mkdirSync, existsSync } = await import("node:fs");
+            const dir = `${process.cwd()}/.commitsage`;
+            if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+            const target = `${dir}/config.json`;
+            if (!existsSync(target)) {
+              const { writeFile } = await import("node:fs/promises");
+              await writeFile(target, "{}", "utf8");
+            }
+            ConfigService.setOverridePath(target);
+          } else {
+            ConfigService.setOverridePath(null);
+          }
           // model special case
           if (key === "model") {
             // validate provider/model shape
@@ -475,7 +489,10 @@ class ConfigCommand extends Command {
               throw Log.error(validation.error.message).exit();
             const str = JsonStringify(cfg, null, 2);
             if (str.isError()) throw Log.error(str.error.message).exit();
-            const wr = await FileSystemService.writeFile(CONFIG_PATH, str.ok);
+            const wr = await FileSystemService.writeFile(
+              ConfigService.getOverridePath() ?? CONFIG_PATH,
+              str.ok
+            );
             if (wr.isError()) throw Log.error(wr.error.message).exit();
             Log.success(`Set ${key} = ${rawValue}`);
             return;

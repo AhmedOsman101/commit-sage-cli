@@ -398,8 +398,12 @@ class ConfigService {
     ConfigService.overridePath = path;
   }
 
+  static getOverridePath(): string | null {
+    return ConfigService.overridePath;
+  }
+
   static async load(configPath?: string): Promise<Result<Config>> {
-    const targetPath = configPath ?? ConfigService.overridePath ?? CONFIG_PATH;
+    const targetPath = configPath ?? ConfigService.getOverridePath() ?? CONFIG_PATH;
     const isOverride = targetPath !== CONFIG_PATH;
     let checked = false;
     while (true) {
@@ -733,7 +737,7 @@ class ConfigService {
     }
 
     const writeResult = await FileSystemService.writeFile(
-      CONFIG_PATH,
+      ConfigService.getOverridePath() ?? CONFIG_PATH,
       stringifyResult.ok
     );
 
