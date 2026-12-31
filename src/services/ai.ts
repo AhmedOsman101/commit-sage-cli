@@ -259,10 +259,23 @@ const AiService = {
       );
 
       const sanitized = sanitizeCommitMessage(commitMessage.message);
+
+      let finalMessage = sanitized;
+      try {
+        const enabled = await ConfigService.get("commit", "commitlint.enabled");
+        if (enabled.isOk() && enabled.ok === true) {
+          const mod = await import("@/services/commitlint/autoFix.ts");
+          const fn = (mod as any).autoFix ?? (mod as any).default?.autoFix;
+          if (typeof fn === "function") finalMessage = fn(finalMessage);
+        }
+      } catch {
+        // fail-open
+      }
+
       Log.debug(
-        `[aiService.generateCommitMessage] EXIT message="${sanitized.substring(0, 50)}..."`
+        `[aiService.generateCommitMessage] EXIT message="${finalMessage.substring(0, 50)}..."`
       );
-      return Ok({ ...commitMessage, message: sanitized });
+      return Ok({ ...commitMessage, message: finalMessage });
     } catch (error) {
       Log.debug(`[aiService.generateCommitMessage] ERROR ${error}`);
       return ErrFromUnknown(error);
