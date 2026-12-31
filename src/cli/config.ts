@@ -511,6 +511,47 @@ class ConfigCommand extends Command {
     );
 
     this.command(
+      "init",
+      new Command()
+        .description("Scaffold a config file (project by default; --global for global)")
+        .option("--global", "Write to the global config file instead of ./.commitsage/config.json")
+        .action(async (opts: Record<string, unknown>) => {
+          const isGlobal = Boolean(opts.global);
+          const target = isGlobal
+            ? CONFIG_PATH
+            : `${process.cwd()}/.commitsage/config.json`;
+          const { existsSync, mkdirSync } = await import("node:fs");
+          const { dirname } = await import("node:path");
+          if (existsSync(target)) {
+            const { Confirm } = await import("@cliffy/prompt");
+            const ok = await Confirm.prompt({ message: `Overwrite ${target}?`, default: false });
+            if (!ok) {
+              Log.info("Declined; no changes made.");
+              return;
+            }
+          }
+          const scaffold = {
+            $schema:
+              "https://raw.githubusercontent.com/AhmedOsman101/commit-sage-cli/refs/heads/main/config.schema.json",
+            model: "gemini/gemini-4-hydrogen",
+            generation: { ...DEFAULT_CONFIG.generation },
+            providers: {
+              defaults: { ...DEFAULT_CONFIG.providers.defaults },
+              gemini: { apiKey: "$GEMINI_API_KEY" },
+            },
+            commit: { ...DEFAULT_CONFIG.commit },
+            git: { ...DEFAULT_CONFIG.git },
+          };
+          if (!isGlobal) mkdirSync(dirname(target), { recursive: true });
+          const str = JsonStringify(scaffold, null, 2);
+          if (str.isError()) throw Log.error(str.error.message).exit();
+          const { writeFile } = await import("node:fs/promises");
+          await writeFile(target, str.ok, "utf8");
+          Log.success(`Wrote ${target}`);
+        })
+    );
+
+    this.command(
       "path",
       new Command().description("Print the config file path").action(() => {
         console.log(CONFIG_PATH);
