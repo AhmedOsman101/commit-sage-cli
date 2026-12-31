@@ -392,12 +392,23 @@ class ConfigService {
     return Ok(true);
   }
 
-  static async load(): Promise<Result<Config>> {
+  protected static overridePath: string | null = null;
+
+  static setOverridePath(path: string | null): void {
+    ConfigService.overridePath = path;
+  }
+
+  static async load(configPath?: string): Promise<Result<Config>> {
+    const targetPath = configPath ?? ConfigService.overridePath ?? CONFIG_PATH;
+    const isOverride = targetPath !== CONFIG_PATH;
     let checked = false;
     while (true) {
-      const readResult = await FileSystemService.readFile(CONFIG_PATH);
+      const readResult = await FileSystemService.readFile(targetPath);
 
       if (readResult.isError()) {
+        if (isOverride) {
+          return ErrFromText(`Config file not found: ${targetPath}`);
+        }
         if (checked) break;
         const createConfigResult = await ConfigService.createConfigFile();
         if (createConfigResult.isError()) return Err(createConfigResult.error);
@@ -418,18 +429,44 @@ class ConfigService {
       );
       if (migrationResult.isError()) return Err(migrationResult.error);
 
-      if (migrationResult.ok) {
+      if (migrationResult.ok && !isOverride) {
         const stringifyResult = JsonStringify(parsedConfig.ok, null, 2);
         if (stringifyResult.isError()) return Err(stringifyResult.error);
 
         const writeResult = await FileSystemService.writeFile(
-          CONFIG_PATH,
+          targetPath,
           stringifyResult.ok
         );
         if (writeResult.isError()) return Err(writeResult.error);
       }
 
-      const migratedConfig = parsedConfig.ok;
+      const migratedConfig = parsedConfig.ok as Record<string, unknown>;
+
+      // Project config overlay (non-override runs only)
+      if (!isOverride) {
+        try {
+          const { findProjectConfig, parseProjectConfig } = await import(
+            "@/services/projectConfig.ts"
+          );
+          const projectPath = findProjectConfig();
+          if (projectPath) {
+            const projectText = await FileSystemService.readFile(projectPath);
+            if (projectText.isOk()) {
+              const projectCfg = parseProjectConfig(projectText.ok);
+              // shallow merge project over global
+              for (const [k, v] of Object.entries(projectCfg)) {
+                if (v && typeof v === "object" && !Array.isArray(v) && migratedConfig[k] && typeof migratedConfig[k] === "object") {
+                  migratedConfig[k] = { ...(migratedConfig[k] as object), ...(v as object) };
+                } else {
+                  migratedConfig[k] = v;
+                }
+              }
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
 
       const validation = ConfigValidationService.validate(migratedConfig);
       if (validation.isError()) {
