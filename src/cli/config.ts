@@ -437,82 +437,98 @@ class ConfigCommand extends Command {
           "Persist a config value (writes to disk). Shallow: providers.<name>.models presets are managed via config edit."
         )
         .arguments("<key:string> <value:string>")
-        .option("--project", "Write to the project config (.commitsage/config.json)")
-        .action(async (opts: Record<string, unknown>, key: string, rawValue: string) => {
-          const project = Boolean(opts.project);
-          if (project) {
-            const { mkdirSync, existsSync } = await import("node:fs");
-            const dir = `${process.cwd()}/.commitsage`;
-            if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-            const target = `${dir}/config.json`;
-            if (!existsSync(target)) {
-              const { writeFile } = await import("node:fs/promises");
-              await writeFile(target, "{}", "utf8");
+        .option(
+          "--project",
+          "Write to the project config (.commitsage/config.json)"
+        )
+        .action(
+          async (
+            opts: Record<string, unknown>,
+            key: string,
+            rawValue: string
+          ) => {
+            const project = Boolean(opts.project);
+            if (project) {
+              const { mkdirSync, existsSync } = await import("node:fs");
+              const dir = `${process.cwd()}/.commitsage`;
+              if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+              const target = `${dir}/config.json`;
+              if (!existsSync(target)) {
+                const { writeFile } = await import("node:fs/promises");
+                await writeFile(target, "{}", "utf8");
+              }
+              ConfigService.setOverridePath(target);
+            } else {
+              ConfigService.setOverridePath(null);
             }
-            ConfigService.setOverridePath(target);
-          } else {
-            ConfigService.setOverridePath(null);
-          }
-          // model special case
-          if (key === "model") {
-            // validate provider/model shape
-            if (!/^.+\/.+$/.test(rawValue)) {
-              throw Log.error(
-                `Invalid model "${rawValue}": expected "provider/model"`
-              ).exit();
+            // model special case
+            if (key === "model") {
+              // validate provider/model shape
+              if (!/^.+\/.+$/.test(rawValue)) {
+                throw Log.error(
+                  `Invalid model "${rawValue}": expected "provider/model"`
+                ).exit();
+              }
+              const result = await ConfigService.set(
+                "model",
+                rawValue as never
+              );
+              if (result.isError())
+                throw Log.error(result.error.message).exit();
+              Log.success(`Set model = ${rawValue}`);
+              return;
             }
-            const result = await ConfigService.set("model", rawValue as never);
-            if (result.isError()) throw Log.error(result.error.message).exit();
-            Log.success(`Set model = ${rawValue}`);
-            return;
-          }
 
-          if (key.startsWith("providers.")) {
-            const parsed = parseProvidersPath(key);
+            if (key.startsWith("providers.")) {
+              const parsed = parseProvidersPath(key);
+              if (parsed.isError())
+                throw Log.error(parsed.error.message).exit();
+              const [provider, subKey] = parsed.ok;
+              const sectionForCoerce = `providers.${provider}`;
+              const coerced = coerceValue(sectionForCoerce, subKey, rawValue);
+              if (coerced.isError())
+                throw Log.error(coerced.error.message).exit();
+              // Directly manipulate file via load
+              const loaded = await ConfigService.load();
+              if (loaded.isError())
+                throw Log.error(loaded.error.message).exit();
+              const cfg = loaded.ok as unknown as Record<string, unknown>;
+              if (!cfg.providers) cfg.providers = {};
+              const providers = cfg.providers as Record<string, unknown>;
+              if (!providers[provider]) providers[provider] = {};
+              const entry = providers[provider] as Record<string, unknown>;
+              entry[subKey] = coerced.ok;
+              const validation = ConfigValidationService.validateOrError(cfg);
+              if (validation.isError())
+                throw Log.error(validation.error.message).exit();
+              const str = JsonStringify(cfg, null, 2);
+              if (str.isError()) throw Log.error(str.error.message).exit();
+              const wr = await FileSystemService.writeFile(
+                ConfigService.getOverridePath() ?? CONFIG_PATH,
+                str.ok
+              );
+              if (wr.isError()) throw Log.error(wr.error.message).exit();
+              Log.success(`Set ${key} = ${rawValue}`);
+              return;
+            }
+
+            const parsed = parseDotPath(key);
             if (parsed.isError()) throw Log.error(parsed.error.message).exit();
-            const [provider, subKey] = parsed.ok;
-            const sectionForCoerce = `providers.${provider}`;
-            const coerced = coerceValue(sectionForCoerce, subKey, rawValue);
+            const [section, k] = parsed.ok;
+
+            const coerced = coerceValue(section, k, rawValue);
             if (coerced.isError())
               throw Log.error(coerced.error.message).exit();
-            // Directly manipulate file via load
-            const loaded = await ConfigService.load();
-            if (loaded.isError()) throw Log.error(loaded.error.message).exit();
-            const cfg = loaded.ok as unknown as Record<string, unknown>;
-            if (!cfg.providers) cfg.providers = {};
-            const providers = cfg.providers as Record<string, unknown>;
-            if (!providers[provider]) providers[provider] = {};
-            const entry = providers[provider] as Record<string, unknown>;
-            entry[subKey] = coerced.ok;
-            const validation = ConfigValidationService.validateOrError(cfg);
-            if (validation.isError())
-              throw Log.error(validation.error.message).exit();
-            const str = JsonStringify(cfg, null, 2);
-            if (str.isError()) throw Log.error(str.error.message).exit();
-            const wr = await FileSystemService.writeFile(
-              ConfigService.getOverridePath() ?? CONFIG_PATH,
-              str.ok
+
+            const result = await ConfigService.set(
+              section as never,
+              k as never,
+              coerced.ok as never
             );
-            if (wr.isError()) throw Log.error(wr.error.message).exit();
-            Log.success(`Set ${key} = ${rawValue}`);
-            return;
+            if (result.isError()) throw Log.error(result.error.message).exit();
+            Log.success(`Set ${section}.${k} = ${rawValue}`);
           }
-
-          const parsed = parseDotPath(key);
-          if (parsed.isError()) throw Log.error(parsed.error.message).exit();
-          const [section, k] = parsed.ok;
-
-          const coerced = coerceValue(section, k, rawValue);
-          if (coerced.isError()) throw Log.error(coerced.error.message).exit();
-
-          const result = await ConfigService.set(
-            section as never,
-            k as never,
-            coerced.ok as never
-          );
-          if (result.isError()) throw Log.error(result.error.message).exit();
-          Log.success(`Set ${section}.${k} = ${rawValue}`);
-        })
+        )
     );
 
     this.command(
@@ -532,8 +548,13 @@ class ConfigCommand extends Command {
     this.command(
       "init",
       new Command()
-        .description("Scaffold a config file (project by default; --global for global)")
-        .option("--global", "Write to the global config file instead of ./.commitsage/config.json")
+        .description(
+          "Scaffold a config file (project by default; --global for global)"
+        )
+        .option(
+          "--global",
+          "Write to the global config file instead of ./.commitsage/config.json"
+        )
         .action(async (opts: Record<string, unknown>) => {
           const isGlobal = Boolean(opts.global);
           const target = isGlobal
@@ -543,7 +564,10 @@ class ConfigCommand extends Command {
           const { dirname } = await import("node:path");
           if (existsSync(target)) {
             const { Confirm } = await import("@cliffy/prompt");
-            const ok = await Confirm.prompt({ message: `Overwrite ${target}?`, default: false });
+            const ok = await Confirm.prompt({
+              message: `Overwrite ${target}?`,
+              default: false,
+            });
             if (!ok) {
               Log.info("Declined; no changes made.");
               return;

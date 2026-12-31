@@ -403,7 +403,8 @@ class ConfigService {
   }
 
   static async load(configPath?: string): Promise<Result<Config>> {
-    const targetPath = configPath ?? ConfigService.getOverridePath() ?? CONFIG_PATH;
+    const targetPath =
+      configPath ?? ConfigService.getOverridePath() ?? CONFIG_PATH;
     const isOverride = targetPath !== CONFIG_PATH;
     let checked = false;
     while (true) {
@@ -460,10 +461,21 @@ class ConfigService {
               const { computeFingerprint, isTrusted, approve } = await import(
                 "@/services/projectTrust.ts"
               );
-              const sensitive = ["baseUrl", "useApiKey", "models", "autoCommit", "autoPush", "engine", "rulesPath"];
-              const hasSensitive = Object.keys(projectCfg).some((k) =>
-                sensitive.some((s) => k.toLowerCase().includes(s.toLowerCase()))
-              ) || (projectCfg.commit as any)?.commitlint || (projectCfg.providers as any);
+              const sensitive = [
+                "baseUrl",
+                "useApiKey",
+                "models",
+                "autoCommit",
+                "autoPush",
+                "engine",
+                "rulesPath",
+              ];
+              const hasSensitive =
+                Object.keys(projectCfg).some(k =>
+                  sensitive.some(s => k.toLowerCase().includes(s.toLowerCase()))
+                ) ||
+                (projectCfg.commit as any)?.commitlint ||
+                (projectCfg.providers as any);
               const fingerprint = computeFingerprint();
               const trusted = isTrusted(fingerprint);
               const tty = !!process.stdin.isTTY;
@@ -485,11 +497,17 @@ class ConfigService {
                 for (const key of ["providers", "commit"]) {
                   // keep but note; simplified: remove commit.commitlint and providers entries' sensitive
                 }
-                if (projectCfg.commit && typeof projectCfg.commit === "object") {
+                if (
+                  projectCfg.commit &&
+                  typeof projectCfg.commit === "object"
+                ) {
                   const c = projectCfg.commit as Record<string, unknown>;
                   delete c.commitlint;
                 }
-                if (projectCfg.providers && typeof projectCfg.providers === "object") {
+                if (
+                  projectCfg.providers &&
+                  typeof projectCfg.providers === "object"
+                ) {
                   // keep providers but drop baseUrl/apiKey/useApiKey/models
                   const p = projectCfg.providers as Record<string, unknown>;
                   for (const [name, entry] of Object.entries(p)) {
@@ -502,7 +520,10 @@ class ConfigService {
                     }
                   }
                 }
-                if (projectCfg.commit && typeof projectCfg.commit === "object") {
+                if (
+                  projectCfg.commit &&
+                  typeof projectCfg.commit === "object"
+                ) {
                   const c = projectCfg.commit as Record<string, unknown>;
                   delete c.autoCommit;
                   delete c.autoPush;
@@ -510,8 +531,17 @@ class ConfigService {
               }
               // shallow merge project over global
               for (const [k, v] of Object.entries(projectCfg)) {
-                if (v && typeof v === "object" && !Array.isArray(v) && migratedConfig[k] && typeof migratedConfig[k] === "object") {
-                  migratedConfig[k] = { ...(migratedConfig[k] as object), ...(v as object) };
+                if (
+                  v &&
+                  typeof v === "object" &&
+                  !Array.isArray(v) &&
+                  migratedConfig[k] &&
+                  typeof migratedConfig[k] === "object"
+                ) {
+                  migratedConfig[k] = {
+                    ...(migratedConfig[k] as object),
+                    ...(v as object),
+                  };
                 } else {
                   migratedConfig[k] = v;
                 }

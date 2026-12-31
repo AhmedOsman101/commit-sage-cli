@@ -179,9 +179,7 @@ class CommitCommand extends Command {
         if (stillNoStaged) {
           const resolvedMode = await AiService.resolveDiffMode();
           if (resolvedMode.isOk() && resolvedMode.ok === "staged") {
-            throw Log.info(
-              "No staged changes (nothing to commit)."
-            ).exit(0);
+            throw Log.info("No staged changes (nothing to commit).").exit(0);
           }
           // Fall through — generateMessage will use the diffMode fallback
         }

@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, appendFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import os from "node:os";
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
 
 function getMachineId(): string {
   try {
@@ -68,7 +68,7 @@ function isTrusted(hash: string): boolean {
   if (!existsSync(p)) return false;
   try {
     const content = readFileSync(p, "utf8");
-    return content.split(/\r?\n/).some((line) => line.trim() === hash);
+    return content.split(/\r?\n/).some(line => line.trim() === hash);
   } catch {
     return false;
   }
@@ -88,4 +88,4 @@ const ProjectTrustService = {
 };
 
 export default ProjectTrustService;
-export { computeFingerprint, isTrusted, approve };
+export { approve, computeFingerprint, isTrusted };

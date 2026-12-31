@@ -1,7 +1,7 @@
-import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
-import { JsonParse } from "@/lib/utils.ts";
+import { dirname, join } from "node:path";
 import { Log } from "@/lib/logger.ts";
+import { JsonParse } from "@/lib/utils.ts";
 
 const SENSITIVE_KEYS = [
   "baseUrl",
@@ -52,10 +52,11 @@ function safeParse(text: string): Record<string, unknown> | null {
   const res = JsonParse(cleaned);
   if (res.isError()) return null;
   const val = res.ok;
-  if (typeof val !== "object" || val === null || Array.isArray(val)) return null;
+  if (typeof val !== "object" || val === null || Array.isArray(val))
+    return null;
   // __proto__ guard
   const obj = val as Record<string, unknown>;
-  if (Object.prototype.hasOwnProperty.call(obj, "__proto__")) {
+  if (Object.hasOwn(obj, "__proto__")) {
     delete (obj as any).__proto__;
   }
   return obj;
