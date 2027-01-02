@@ -1,6 +1,7 @@
 import { ModelService } from "@/services/model.ts";
 import type { ProviderAdapter } from "@/services/providerAdapter.ts";
 import { getAdapter } from "@/services/providerAdapter.ts";
+import "@/services/providers/aiapiNetwork.ts";
 import "@/services/providers/anthropic.ts";
 import "@/services/providers/deepseek.ts";
 import "@/services/providers/gemini.ts";

@@ -95,6 +95,7 @@ const SUPPORTED_PROVIDERS = [
   "zai",
   "minimax",
   "groq",
+  "aiapi_network",
 ] as const;
 
 type KnownProvider = (typeof SUPPORTED_PROVIDERS)[number];

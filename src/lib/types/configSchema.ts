@@ -233,6 +233,7 @@ const PROVIDERS_CONFIG_SCHEMA = {
     gemini: providerEntrySchema([...GEMINI_THINKING_LEVELS]),
     xai: providerEntrySchema([...XAI_REASONING_LEVELS]),
     groq: providerEntrySchema([...OPENAI_WIRE_REASONING_LEVELS]),
+    aiapi_network: providerEntrySchema([...OPENAI_WIRE_REASONING_LEVELS]),
     zai: providerEntrySchema([...OPENAI_WIRE_REASONING_LEVELS]),
   },
 } as const;
