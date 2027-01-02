@@ -112,6 +112,7 @@ class ConfigService {
           minimax: "MiniMax-M2.5",
           openrouter: "openrouter/free",
           groq: "openai/gpt-oss-120b",
+          aiapi_network: "glm-5.3-flash",
         } satisfies Record<ProviderType, string>;
 
         if (hasType && hasModel) {

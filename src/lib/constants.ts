@@ -72,6 +72,10 @@ const DEFAULT_CONFIG: Readonly<Config> = {
       baseUrl: "https://api.groq.com/openai/v1",
       apiKey: "$GROQ_API_KEY",
     },
+    aiapi_network: {
+      baseUrl: "https://api.aiapi.network/v1",
+      apiKey: "$AIAPI_NETWORK_API_KEY",
+    },
   },
   commit: {
     autoCommit: false,

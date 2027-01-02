@@ -314,6 +314,10 @@ base `https://api.groq.com/openai/v1`. El ejemplo canónico es
 `groq/qwen/qwen3-8b-27b` es la alternativa más ligera con los mismos límites
 del nivel gratuito.
 
+`aiapi_network` es un segundo preset, para AI API (aiapi.network):
+`aiapi_network/<modelo>` con `$AIAPI_NETWORK_API_KEY` y URL base
+`https://api.aiapi.network/v1`, por ejemplo `aiapi_network/glm-5.3-flash`.
+
 Cualquier otro endpoint compatible con OpenAI se puede usar por nombre — sin
 esperar una release. Dale una entrada `providers.<nombre>` con `baseUrl` (más
 `apiType`: `openai-chat` por defecto, `openai-responses` o `anthropic`) y usa
@@ -349,7 +353,7 @@ otro valor pasa tal cual — tú eres responsable de lo que la API haga con
 
 | Proveedor(es)                                                          | Niveles                                                    |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `openai`, `groq`, `zai`                                                | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `openai`, `groq`, `aiapi_network`, `zai`                               | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
 | `anthropic`                                                            | `low`, `medium`, `high`, `xhigh`, `max`                    |
 | `gemini`                                                               | `minimal`, `low`, `medium`, `high`                         |
 | `xai`                                                                  | `low`, `high` (`medium` se mapea a `high` en silencio)     |
